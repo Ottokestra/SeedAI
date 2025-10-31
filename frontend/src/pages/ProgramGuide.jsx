@@ -22,7 +22,7 @@ export default function ProgramGuide() {
             transition={{ duration: 0.6 }}
             className="text-4xl md:text-5xl font-bold mb-4"
           >
-            프로그램 사용방법
+             사용방법
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 20 }}
