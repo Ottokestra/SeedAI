@@ -13,7 +13,7 @@ export default function PlantDetect() {
     const [result, setResult] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
-    
+
     // 관리법 페이지에서 전달된 이미지 URL
     const { uploadedImageUrl, plantName } = location.state || {};
 
@@ -60,7 +60,7 @@ export default function PlantDetect() {
         <div className="w-full min-h-[calc(100vh-73px)] bg-emerald-50 py-12 px-4">
             <div className="max-w-3xl mx-auto">
                 {/* 헤더 */}
-                <motion.header 
+                <motion.header
                     className="text-center mb-8"
                     initial={{ opacity: 0, y: -20 }}
                     animate={{ opacity: 1, y: 0 }}

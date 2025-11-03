@@ -12,7 +12,7 @@ function ImageUploader({ onUpload, loading, initialImageUrl, initialPlantName })
   useEffect(() => {
     if (initialImageUrl) {
       setPreviewUrl(initialImageUrl);
-      
+
       // URL에서 이미지를 Blob으로 변환하여 File 객체 생성
       fetch(initialImageUrl)
         .then(res => res.blob())
@@ -23,7 +23,7 @@ function ImageUploader({ onUpload, loading, initialImageUrl, initialPlantName })
         .catch(err => {
           console.error('이미지 로드 실패:', err);
         });
-      
+
       // 식물 이름을 사용자 노트에 추가
       if (initialPlantName) {
         setUserNotes(`${initialPlantName} - `);
@@ -199,7 +199,7 @@ function ImageUploader({ onUpload, loading, initialImageUrl, initialPlantName })
             className="w-full aspect-video rounded-xl border-2 border-emerald-200 bg-white overflow-hidden"
             style={bgStyle}
           />
-          
+
           <div className="flex gap-3">
             <Button
               onClick={handleReset}
@@ -250,3 +250,4 @@ function ImageUploader({ onUpload, loading, initialImageUrl, initialPlantName })
 }
 
 export default ImageUploader;
+
