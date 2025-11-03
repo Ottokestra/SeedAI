@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
 import './ResultDisplay.css';
 
 function ResultDisplay({ result }) {
@@ -142,9 +143,7 @@ function ResultDisplay({ result }) {
               <span>GPT-4o mini</span>
             </div>
             <div className="treatment-content">
-              {treatment_advice.split('\n').map((line, index) => (
-                <p key={index}>{line}</p>
-              ))}
+              <ReactMarkdown>{treatment_advice}</ReactMarkdown>
             </div>
           </div>
         </div>

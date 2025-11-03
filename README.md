@@ -37,6 +37,15 @@
   - 6개월 후
 - 각 단계별 상세 설명
 
+### 4. 병충해 진단 및 AI 방제법 제공 🐛
+- **YOLOv8 기반 병충해 감지**: 식물 잎 이미지에서 병충해 자동 감지
+- **신뢰도 기반 진단**: 높은 신뢰도, 중간 신뢰도, 낮은 신뢰도로 분류
+- **GPT-4o mini 기반 방제법**: AI가 진단 결과를 바탕으로 맞춤형 방제법 및 예방법 제공
+  - 마크다운 형식으로 구조화된 정보 제공 (제목, 리스트, 강조 등)
+  - 즉시 조치 방법, 화학적/친환경/물리적 방제법, 예방법 포함
+- **사용자 증상 입력**: 신뢰도가 낮을 때 사용자가 직접 증상을 입력하여 조언 받기
+- **한국어 번역**: 병충해명과 식물명 자동 한국어 번역
+
 ## 🛠 기술 스택
 
 ### 백엔드
@@ -57,6 +66,7 @@
 - **Framer Motion**: 애니메이션
 - **Lucide React**: 아이콘 라이브러리
 - **Recharts**: 그래프 시각화
+- **react-markdown**: 마크다운 렌더링 (AI 방제법 표시용)
 - **WebRTC API**: 웹캠 촬영 기능
 
 ### AI 모델
@@ -64,8 +74,10 @@
   - 모델 1: [umutbozdag/plant-identity](https://huggingface.co/umutbozdag/plant-identity) - 20종 식물 전문 모델 (로컬 실행)
   - 모델 2: [PlantRecog](https://github.com/sarthakpranesh/PlantRecog) API - 299종 꽃 인식 전문 모델
   - 자동 선택 로직: 모델1 신뢰도 ≥ 50% 시 우선 사용
+- **병충해 감지**: YOLOv8 기반 객체 감지 모델 (plant_disease.pt)
+- **방제법 생성**: GPT-4o mini (OpenAI API) - 마크다운 형식의 구조화된 방제법 제공
 - **다국어 번역**: [facebook/nllb-200-distilled-600M](https://huggingface.co/facebook/nllb-200-distilled-600M) - 영어→한국어 자동 번역
-- **관리 가이드**: 규칙 기반 시스템
+- **관리 가이드**: GPT-4o mini 기반 맞춤형 관리법 생성
 - **성장 예측**: 설명 기반 타임라인
 
 ## 📦 설치 및 실행
@@ -108,6 +120,7 @@ cp .env.example .env
 **.env 파일 설정**:
 - API 토큰이 **필요 없습니다**! 모델이 자동으로 다운로드됩니다.
 - Hugging Face 토큰은 선택사항 (rate limit 완화 목적)
+- **OpenAI API 키 (선택사항)**: GPT-4o mini를 사용한 방제법 및 관리법 생성 기능을 사용하려면 `OPENAI_API_KEY` 설정 필요
 
 5. 서버 실행
 ```bash
@@ -219,6 +232,19 @@ npm run dev
 - 사진 업로드 및 성장 기록
 - PDF/CSV 내보내기
 
+#### 7️⃣ **병충해 진단 페이지** (`/detect`)
+- **이미지 업로드**: 드래그 앤 드롭 또는 파일 선택
+- **AI 진단**: YOLOv8 모델로 병충해 자동 감지
+- **진단 결과 표시**:
+  - 식물 종 정보 (한국어 번역)
+  - 병충해 정보 및 신뢰도
+  - 감지된 병충해 위치 시각화
+- **AI 방제법 및 예방법**:
+  - GPT-4o mini 기반 맞춤형 방제법 제공
+  - 마크다운 형식으로 구조화된 정보 표시
+  - 즉시 조치 방법, 화학적/친환경/물리적 방제법, 예방법 포함
+- **사용자 증상 입력**: 신뢰도가 낮을 때 증상 입력하여 조언 받기
+
 ### 🎯 주요 사용 시나리오
 
 #### 시나리오 1: 식물 종 식별부터 시작
@@ -250,6 +276,16 @@ npm run dev
 4. 성장 사진 업로드
 5. 기록 내보내기 (PDF/CSV)
 
+#### 시나리오 4: 병충해 진단 및 방제
+```
+헤더 메뉴 → 진단해줘 → 이미지 업로드 → AI 진단 → 방제법 확인
+```
+1. 헤더에서 "진단해줘" 클릭
+2. 병충해가 의심되는 식물 잎 사진 업로드
+3. AI 진단 결과 확인 (식물 종, 병충해 종류, 신뢰도)
+4. GPT-4o mini가 제공하는 맞춤형 방제법 및 예방법 확인
+5. 마크다운 형식으로 구조화된 정보로 쉽게 이해하기
+
 ### 🎨 UI/UX 특징
 
 - **Framer Motion 애니메이션**: 부드러운 페이지 전환 및 요소 등장
@@ -274,8 +310,14 @@ proj1/
 │   │   │   └── schemas.py     # Pydantic 스키마
 │   │   └── services/          # 비즈니스 로직
 │   │       ├── classifier.py  # 식물 식별 (Transformers)
-│   │       ├── guide.py       # 관리법 생성
-│   │       └── growth.py      # 성장 예측
+│   │       ├── guide.py       # 관리법 생성 (GPT-4o mini)
+│   │       ├── growth.py      # 성장 예측
+│   │       ├── db_utils.py    # 데이터베이스 유틸리티
+│   │       └── textgen_adapter.py  # 텍스트 생성 어댑터
+│   ├── inference.py           # YOLOv8 병충해 감지 모델
+│   ├── llm_service.py         # GPT-4o mini 방제법 생성 서비스
+│   ├── models/                # 학습된 모델
+│   │   └── plant_disease.pt   # 병충해 감지 모델
 │   ├── requirements.txt       # Python 의존성
 │   └── .env.example          # 환경변수 예시
 │
@@ -291,6 +333,7 @@ proj1/
 │   │   │   ├── Home.jsx       # 메인 홈 페이지
 │   │   │   ├── ProgramGuide.jsx   # 새싹아이란? (프로그램 소개)
 │   │   │   ├── Identify.jsx       # 식물 종 식별 (이미지 업로드 + 웹캠 촬영)
+│   │   │   ├── PlantDetect.jsx    # 병충해 진단 (이미지 업로드)
 │   │   │   ├── CareChat.jsx       # 관리법 챗봇 (독립 접근)
 │   │   │   ├── Care.jsx           # 관리법 상세 (식별 후)
 │   │   │   ├── GrowthStandalone.jsx # 성장도 (독립 접근)
@@ -312,6 +355,8 @@ proj1/
 │   │   │   │   ├── select.jsx
 │   │   │   │   ├── progress.jsx
 │   │   │   │   └── ... (기타 UI 컴포넌트)
+│   │   │   ├── ImageUploader.jsx   # 이미지 업로드 컴포넌트
+│   │   │   ├── ResultDisplay.jsx   # 병충해 진단 결과 표시 (마크다운 렌더링 포함)
 │   │   │   └── ScrollToTop.jsx  # 페이지 전환 시 스크롤 초기화
 │   │   │
 │   │   ├── hooks/             # 커스텀 훅
@@ -433,10 +478,66 @@ PlantRecog 모델로 식물 이미지를 분석합니다 (299종 꽃 인식).
 }
 ```
 
+### `POST /api/detect`
+병충해 진단을 수행합니다. YOLOv8 모델을 사용하여 식물 잎 이미지에서 병충해를 감지하고, GPT-4o mini로 방제법을 제공합니다.
+
+**요청:**
+- Content-Type: `multipart/form-data`
+- Body: 
+  - `file` (이미지 파일)
+  - `user_notes` (선택사항): 사용자가 입력한 증상 설명
+  - `conf_threshold` (선택사항): 신뢰도 임계값 (기본값: 0.01)
+
+**응답:**
+```json
+{
+  "success": true,
+  "diagnosis_status": "high_confidence",
+  "max_confidence": 0.95,
+  "species": {
+    "name": "Rose",
+    "name_kr": "장미",
+    "confidence": 0.92
+  },
+  "diseases": [
+    {
+      "name": "Downy Mildew",
+      "name_kr": "로즈 다운이 밀듀",
+      "confidence": 0.95,
+      "bbox": [x, y, width, height]
+    }
+  ],
+  "result_image": "base64_encoded_image",
+  "treatment_advice": "### 병충해 개요\n...",
+  "llm_enabled": true,
+  "status_message": "✅ 정확한 진단이 완료되었습니다."
+}
+```
+
 ### `GET /docs`
 FastAPI 자동 생성 문서 (Swagger UI)
 
 ## 🔄 주요 변경 사항
+
+### 🎉 v4.0 - 병충해 진단 및 AI 방제법 기능 추가 (2025.01)
+
+#### ✨ 새로운 기능
+- **🐛 병충해 진단**: YOLOv8 기반 객체 감지로 병충해 자동 감지
+- **🤖 AI 방제법 제공**: GPT-4o mini를 사용한 맞춤형 방제법 및 예방법 생성
+- **📝 마크다운 렌더링**: react-markdown을 사용하여 구조화된 방제법 정보 표시
+- **🌐 한국어 번역**: 병충해명과 식물명 자동 한국어 번역
+- **💬 사용자 증상 입력**: 신뢰도가 낮을 때 사용자가 직접 증상을 입력하여 조언 받기
+
+#### 🏗️ 구조 개선
+- **PlantDetect 페이지**: 병충해 진단 전용 페이지 추가
+- **ResultDisplay 컴포넌트**: 진단 결과 표시 및 마크다운 렌더링 지원
+- **LLM 서비스 통합**: llm_service.py로 GPT-4o mini 서비스 분리
+- **inference.py**: YOLOv8 모델 로딩 및 추론 처리
+
+#### 🎨 UI/UX 개선
+- **마크다운 스타일링**: 방제법 정보를 제목, 리스트, 강조 등으로 구조화하여 표시
+- **신뢰도 기반 UI**: 높은/중간/낮은 신뢰도에 따른 다른 UI 표시
+- **시각화**: 감지된 병충해 위치를 이미지에 표시
 
 ### 🎉 v3.0 - 프론트엔드 전면 개편 (2025.10.31)
 
@@ -626,5 +727,6 @@ const [uploadedImageUrl, setUploadedImageUrl] = usePersistedState('uploadedImage
 
 **새싹아이**와 함께 반려식물을 더 건강하게 키워보세요! 🌿
 
+**v4.0 업데이트**: 병충해 진단 및 AI 방제법 기능 추가! 🐛🤖  
 **v3.0 업데이트**: 완전히 새로워진 UI/UX와 웹캠 촬영 기능! 🎉  
 **v2.0 업데이트**: 이제 API 토큰 없이도 바로 사용할 수 있습니다! 🔥
