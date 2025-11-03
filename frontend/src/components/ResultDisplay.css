@@ -146,6 +146,14 @@
   font-size: 18px;
 }
 
+.original-name {
+  font-size: 14px;
+  color: #888;
+  font-weight: normal;
+  font-style: italic;
+  margin-left: 4px;
+}
+
 .confidence.high_confidence {
   color: #4caf50;
   font-weight: bold;
@@ -219,6 +227,15 @@
   font-weight: bold;
   color: #333;
   flex: 1;
+}
+
+.disease-name .original-name {
+  font-size: 13px;
+  color: #888;
+  font-weight: normal;
+  font-style: italic;
+  display: inline-block;
+  margin-left: 6px;
 }
 
 .disease-details {

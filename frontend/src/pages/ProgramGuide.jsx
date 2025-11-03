@@ -1,9 +1,167 @@
 import { motion } from 'framer-motion';
 import { Info, Camera, Droplet, LineChart, Sprout, Calendar } from 'lucide-react';
+import React from 'react';
+
+function ThreeCardSlider({ cards }) {
+  const CARD_VIEW = 3;
+  const [idx, setIdx] = React.useState(CARD_VIEW);
+  const [drag, setDrag] = React.useState({ dragging: false, startX: 0, deltaX: 0, startIdx: 0 });
+  const total = cards.length;
+  const cloned = [
+    ...cards.slice(-CARD_VIEW),
+    ...cards,
+    ...cards.slice(0, CARD_VIEW)
+  ];
+  const actualLen = cloned.length;
+
+  // 무한루프 경계 처리 (드래그/버튼 모두)
+  React.useEffect(() => {
+    if (!drag.dragging) {
+      if (idx < CARD_VIEW) {
+        setTimeout(() => setIdx(total + idx), 300);
+      } else if (idx >= total + CARD_VIEW) {
+        setTimeout(() => setIdx(idx - total), 300);
+      }
+    }
+  }, [idx, total, drag.dragging]);
+
+  // 드래그 이벤트
+  const handleDragStart = (e) => {
+    setDrag({
+      dragging: true,
+      startX: 'touches' in e ? e.touches[0].clientX : e.clientX,
+      deltaX: 0,
+      startIdx: idx,
+    });
+  };
+  const handleDragMove = (e) => {
+    if (!drag.dragging) return;
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    setDrag(d => ({ ...d, deltaX: clientX - d.startX }));
+  };
+  const handleDragEnd = () => {
+    if (!drag.dragging) return;
+    const movedRatio = drag.deltaX / window.innerWidth;
+    let moved = 0;
+    if (Math.abs(movedRatio) > 0.08) {
+      moved = movedRatio > 0 ? -1 : 1;
+    }
+    setIdx(idx + moved);
+    setDrag({ dragging: false, startX: 0, deltaX: 0, startIdx: 0 });
+  };
+  const GAP = 16;
+  const cardPercent = 100 / CARD_VIEW;
+  let percent = -(cardPercent * idx);
+  if (drag.dragging) {
+    percent += (drag.deltaX / window.innerWidth) * cardPercent * CARD_VIEW;
+  }
+
+  // 좌우 화살표 버튼 핸들러
+  const moveLeft = () => setIdx(idx - 1);
+  const moveRight = () => setIdx(idx + 1);
+  const handleKeyArrow = (e, dir) => {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault();
+      dir === 'left' ? moveLeft() : moveRight();
+    }
+  };
+
+  return (
+    <div className="w-full my-8 relative select-none">
+      {/* 좌, 우 화살표(버튼) */}
+      <button
+        aria-label="이전 카드"
+        onClick={moveLeft}
+        onKeyDown={(e) => handleKeyArrow(e, 'left')}
+        className="absolute left-0 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/80 border border-emerald-200 shadow flex items-center justify-center hover:bg-emerald-100 transition cursor-pointer"
+        tabIndex={0}
+        type="button"
+      >
+        <span className="sr-only">이전</span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+      </button>
+      <button
+        aria-label="다음 카드"
+        onClick={moveRight}
+        onKeyDown={(e) => handleKeyArrow(e, 'right')}
+        className="absolute right-0 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/80 border border-emerald-200 shadow flex items-center justify-center hover:bg-emerald-100 transition cursor-pointer"
+        tabIndex={0}
+        type="button"
+      >
+        <span className="sr-only">다음</span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 6 15 12 9 18" /></svg>
+      </button>
+      <div
+        className="overflow-hidden"
+        style={{ width: "100%" }}
+        onMouseDown={handleDragStart}
+        onMouseMove={handleDragMove}
+        onMouseUp={handleDragEnd}
+        onMouseLeave={handleDragEnd}
+        onTouchStart={handleDragStart}
+        onTouchMove={handleDragMove}
+        onTouchEnd={handleDragEnd}
+      >
+        <div
+          className="flex"
+          style={{
+            width: `${(actualLen / CARD_VIEW) * 68}%`,
+            gap: `${GAP}px`,
+            transform: `translateX(${percent}%)`,
+            transition: drag.dragging ? 'none' : "transform 0.5s cubic-bezier(.4,1,.4,1)",
+            cursor: drag.dragging ? 'grabbing' : 'grab',
+          }}
+        >
+          {cloned.map((card, i) => (
+            <div
+              key={i}
+              className="bg-white rounded-lg p-4 border border-emerald-100 shadow hover:shadow-lg transition-shadow duration-200 min-w-0"
+              style={{
+                width: `calc((100% - ${(CARD_VIEW - 1) * GAP}px) / ${CARD_VIEW})`,
+                flex: `0 0 calc((100% - ${(CARD_VIEW - 1) * GAP}px) / ${CARD_VIEW})`
+              }}
+            >
+              <div className="font-semibold text-emerald-800 mb-2 text-base">{card.title}</div>
+              <div className="text-neutral-700 leading-relaxed text-sm whitespace-pre-line">{card.content}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function ProgramGuide() {
+  // 카드 데이터 선언(섹션1 아래)
+  const cards = [
+    {
+      title: '📸 한 장의 사진으로 시작하세요.',
+      content: '복잡한 식물 지식이 없어도 괜찮아요. 식물의 사진 한 장만 올리면, AI가 종(種類)을 자동으로 식별하고 그 식물에 맞는 관리법을 바로 알려줍니다. 누구나 손쉽게 식물을 이해하고 돌볼 수 있도록 도와드려요.'
+    },
+    {
+      title: '💧 내 식물에 꼭 맞춘 관리법.',
+      content: '식별된 식물의 종류와 계절, 환경에 따라 물 주는 시기, 햇빛량, 적정 온도, 분갈이 시점까지 세세한 맞춤 케어 정보를 제공합니다. 이제 식물이 왜 힘들어하는지, 무엇을 좋아하는지 명확히 알 수 있습니다.'
+    },
+    {
+      title: '🌿 함께 배우며 성장하는 경험.',
+      content: "새싹아이는 단순히 정보를 주는 앱이 아니라, 매일의 기록과 케어를 통해 사용자가 식물을 이해하는 과정을 함께합니다. '내가 키우는 식물의 변화'를 직접 보고 배우며, 자연스럽게 식물 돌봄의 감각을 익힐 수 있습니다."
+    },
+    {
+      title: '📊 성장 예측과 스케줄 관리.',
+      content: "성장 그래프를 통해 내 식물이 자라는 과정을 한눈에 볼 수 있고, '우리아이' 스케줄에서 급수나 일조 일정을 손쉽게 관리할 수 있습니다. 이제 식물의 하루하루를 놓치지 않고 기록하세요."
+    },
+    {
+      title: '🌎 모두가 함께하는 지속 가능한 반려 문화.',
+      content: '새싹아이는 "식물도 함께 자라는 가족"이라는 생각으로 만들어졌습니다. 당신이 키운 한 송이의 식물이, 지구와 우리 삶을 조금 더 푸르게 바꾸는 시작이 되길 바랍니다.'
+    },
+    {
+      title: '🛡️ 병충해 분석 & 예방 안내',
+      content: "새싹아이의 병충해 분석은 업로드한 사진에서 이상 징후를 찾아 '의심 항목'을 알려주고, 증상별 조치와 예방 요령을 함께 안내합니다."
+    }
+  ];
+
   return (
-    <div className="bg-white">
+    <div className="bg-emerald-50">
       {/* 헤더 */}
       <section className="relative text-white py-16 overflow-hidden">
         {/* 자연 친화적 배경 이미지 */}
@@ -22,7 +180,7 @@ export default function ProgramGuide() {
             transition={{ duration: 0.6 }}
             className="text-4xl md:text-5xl font-bold mb-4"
           >
-            프로그램 사용방법
+            새싹아이 사용방법
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 20 }}
@@ -45,15 +203,6 @@ export default function ProgramGuide() {
           transition={{ duration: 0.6 }}
           className="relative py-8 border-b border-emerald-100"
         >
-          {/* 배경 이미지 */}
-          <div className="absolute inset-0 opacity-[0.03]">
-            <img
-              src="https://images.unsplash.com/photo-1466692476868-aef1dfb1e735?q=80&w=2070&auto=format&fit=crop"
-              alt="초록 잎사귀가 가득한 자연 배경"
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <div className="relative">
           <div className="flex items-start gap-4">
             <div className="flex-shrink-0 w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center">
               <Info className="w-6 h-6 text-emerald-600" />
@@ -63,16 +212,20 @@ export default function ProgramGuide() {
                 🌱 새싹아이란?
               </h2>
               <p className="text-neutral-700 leading-relaxed mb-3">
-                새싹아이는 AI 기반 식물 관리 솔루션으로, 식물을 마치 우리의 아이처럼 돌보고 함께 성장할 수 있도록 돕습니다.
-                복잡한 식물 관리 지식이 없어도, 사진 한 장으로 식물의 종류를 식별하고 맞춤형 관리법을 제공받을 수 있습니다.
+              단순한 식물 인식 도구가 아니라, 사용자의 생활 속에 스며드는 지속 가능한 반려식물 관리 플랫폼을 목표로 합니다.
+              <p> </p>
+              AI 기반 식물 관리 솔루션으로, 식물을 마치 우리의 아이처럼 돌보고 함께 성장할 수 있도록 돕습니다.<p> </p>
+               복잡한 식물 관리 지식이 없어도, 사진 한 장으로 식물의 종류를 식별하고 맞춤형 관리법을 제공받을 수 있습니다.
+
               </p>
               <p className="text-neutral-700 leading-relaxed">
                 자동화된 성장 예측, 건강 상태 모니터링, 케어 스케줄 관리를 통해 식물과 더 나은 공생을 만들어가세요.
               </p>
             </div>
           </div>
-          </div>
         </motion.section>
+        {/* ThreeCardSlider(cards) 바로 이어서! */}
+        <ThreeCardSlider cards={cards} />
 
         {/* 섹션 2: 식물 식별하기 */}
         <motion.section
@@ -82,15 +235,6 @@ export default function ProgramGuide() {
           transition={{ duration: 0.6, delay: 0.1 }}
           className="relative py-8 border-b border-emerald-100"
         >
-          {/* 배경 이미지 */}
-          <div className="absolute inset-0 opacity-[0.03]">
-            <img
-              src="https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?q=80&w=2070&auto=format&fit=crop"
-              alt="햇살 아래 초록 식물 잎"
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <div className="relative">
           <div className="flex items-start gap-4">
             <div className="flex-shrink-0 w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center">
               <Camera className="w-6 h-6 text-emerald-600" />
@@ -117,7 +261,6 @@ export default function ProgramGuide() {
               </p>
             </div>
           </div>
-          </div>
         </motion.section>
 
         {/* 섹션 3: 관리법 보기 */}
@@ -128,15 +271,6 @@ export default function ProgramGuide() {
           transition={{ duration: 0.6, delay: 0.2 }}
           className="relative py-8 border-b border-emerald-100"
         >
-          {/* 배경 이미지 */}
-          <div className="absolute inset-0 opacity-[0.03]">
-            <img
-              src="https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?q=80&w=2070&auto=format&fit=crop"
-              alt="물을 주는 손과 흙"
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <div className="relative">
           <div className="flex items-start gap-4">
             <div className="flex-shrink-0 w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center">
               <Droplet className="w-6 h-6 text-emerald-600" />
@@ -159,7 +293,6 @@ export default function ProgramGuide() {
               </div>
             </div>
           </div>
-          </div>
         </motion.section>
 
         {/* 섹션 4: 성장예측 및 우리아이 */}
@@ -170,15 +303,6 @@ export default function ProgramGuide() {
           transition={{ duration: 0.6, delay: 0.3 }}
           className="relative py-8"
         >
-          {/* 배경 이미지 */}
-          <div className="absolute inset-0 opacity-[0.03]">
-            <img
-              src="https://images.unsplash.com/photo-1490604001847-b712b0c2f967?q=80&w=2070&auto=format&fit=crop"
-              alt="성장하는 식물과 흙"
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <div className="relative">
           <div className="flex items-start gap-4">
             <div className="flex-shrink-0 w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center">
               <LineChart className="w-6 h-6 text-emerald-600" />
@@ -220,6 +344,30 @@ export default function ProgramGuide() {
               </p>
             </div>
           </div>
+        </motion.section>
+        {/* 🛡️ 병충해 분석 & 예방 안내 섹션 추가 */}
+        <motion.section
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.6, delay: 0.35 }}
+          className="relative py-8"
+        >
+          <div className="flex items-start gap-4">
+            <div className="flex-shrink-0 w-12 h-12 rounded-full bg-yellow-100 flex items-center justify-center">
+              {/* ShieldCheck 아이콘이 있으면 교체, 없으면 Info*/}
+              <Info className="w-6 h-6 text-yellow-600" />
+            </div>
+            <div className="flex-1">
+              <h2 className="text-2xl font-bold text-yellow-900 mb-3">
+                🛡️ 병충해 분석 & 예방 안내
+              </h2>
+              <div className="bg-yellow-50 rounded-lg p-4 border-l-4 border-yellow-500">
+                <p className="text-neutral-700 text-sm leading-relaxed">
+                  새싹아이의 병충해 분석은 업로드한 사진에서 이상 징후를 찾아 '의심 항목'을 알려주고, 증상별 조치와 예방 요령을 함께 안내합니다.
+                </p>
+              </div>
+            </div>
           </div>
         </motion.section>
 

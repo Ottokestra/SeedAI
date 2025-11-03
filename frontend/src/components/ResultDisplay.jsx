@@ -34,8 +34,8 @@ function ResultDisplay({ result }) {
     <div className={`result-container ${diagnosis_status}`}>
       <h2>📊 진단 결과</h2>
       
-      {/* 신뢰도 상태 배지 */}
-      {getStatusBadge()}
+      {/* 신뢰도 상태 배지 (저신뢰도 제외) */}
+      {diagnosis_status !== 'low_confidence' && getStatusBadge()}
 
       {/* 상태 메시지 */}
       {status_message && (
@@ -55,14 +55,19 @@ function ResultDisplay({ result }) {
         )}
       </div>
 
-      {/* 식물 종 정보 */}
-      {species?.name && species.name !== '알 수 없음' && (
+      {/* 식물 종 정보 (저신뢰도 제외) */}
+      {diagnosis_status !== 'low_confidence' && species?.name && species.name !== '알 수 없음' && (
         <div className="species-info">
           <h3>🌱 식물 정보</h3>
           <div className="info-card">
             <div className="info-row">
               <span className="label">식물 종:</span>
-              <span className="value species-name">{species.name}</span>
+              <span className="value species-name">
+                {species.name_kr || species.name}
+                {species.name_kr && species.name !== species.name_kr && (
+                  <span className="original-name"> ({species.name})</span>
+                )}
+              </span>
             </div>
             <div className="info-row">
               <span className="label">신뢰도:</span>
@@ -70,12 +75,18 @@ function ResultDisplay({ result }) {
                 {(species.confidence * 100).toFixed(1)}%
               </span>
             </div>
+            <div className="confidence-bar">
+              <div
+                className={`confidence-fill ${diagnosis_status}`}
+                style={{ width: `${species.confidence * 100}%` }}
+              ></div>
+            </div>
           </div>
         </div>
       )}
 
-      {/* 병충해 정보 */}
-      {diseases && diseases.length > 0 && (
+      {/* 병충해 정보 (저신뢰도 제외) */}
+      {diagnosis_status !== 'low_confidence' && diseases && diseases.length > 0 && (
         <div className="diseases-info">
           <h3>🐛 병충해 진단</h3>
           <div className="diseases-list">
@@ -85,12 +96,19 @@ function ResultDisplay({ result }) {
                   {diagnosis_status === 'high_confidence' && (
                     <span className="diagnosis-tag">최종 진단</span>
                   )}
-                  <span className="disease-name">{disease.full_name || disease.name}</span>
+                  <span className="disease-name">
+                    {disease.name_kr || disease.full_name || disease.name}
+                    {disease.name_kr && disease.name !== disease.name_kr && (
+                      <span className="original-name"> ({disease.name})</span>
+                    )}
+                  </span>
                 </div>
                 <div className="disease-details">
                   <div className="detail-row">
                     <span className="detail-label">병충해:</span>
-                    <span className="detail-value">{disease.name}</span>
+                    <span className="detail-value">
+                      {disease.name_kr || disease.name}
+                    </span>
                   </div>
                   <div className="detail-row">
                     <span className="detail-label">신뢰도:</span>
@@ -111,10 +129,14 @@ function ResultDisplay({ result }) {
         </div>
       )}
 
-      {/* AI 방제법 섹션 (고신뢰도만) */}
+      {/* AI 방제법 섹션 */}
       {treatment_advice && llm_enabled && (
         <div className="treatment-section">
-          <h3>🤖 AI 방제법 및 예방법</h3>
+          <h3>
+            {diagnosis_status === 'low_confidence' 
+              ? '🤖 AI 증상 분석 및 일반 조언' 
+              : '🤖 AI 방제법 및 예방법'}
+          </h3>
           <div className="treatment-card">
             <div className="treatment-badge">
               <span>GPT-4o mini</span>
@@ -128,8 +150,8 @@ function ResultDisplay({ result }) {
         </div>
       )}
 
-      {/* 재시도 안내 (중간/저신뢰도) */}
-      {(diagnosis_status === 'medium_confidence' || diagnosis_status === 'low_confidence') && (
+      {/* 재시도 안내 (중간신뢰도만) */}
+      {diagnosis_status === 'medium_confidence' && (
         <div className="retry-guidance">
           <h3>💡 더 정확한 진단을 위한 팁</h3>
           <ul>

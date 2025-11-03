@@ -261,7 +261,7 @@ def classify_plant_auto_select(image: bytes) -> PlantIdentification:
     두 모델을 실행하고 최적의 결과를 자동으로 선택합니다.
     
     선택 로직:
-    - 모델1 (20종 전문)이 50% 이상 → 모델1 선택
+    - 모델1 (20종 전문)이 40% 이상 → 모델1 선택
     - 모델1이 50% 미만 → 모델2 선택 (모델1이 해당 식물을 모름)
     """
     vit_result = classify_plant(image)
@@ -272,12 +272,12 @@ def classify_plant_auto_select(image: bytes) -> PlantIdentification:
     print(f"  모델2 (299종 꽃): {plantrecog_result.plant_name} - {plantrecog_result.confidence*100:.1f}%")
     
     # 모델1이 50% 이상이면 모델1 우선 (전문 모델이므로 신뢰)
-    if vit_result.confidence >= 0.5:
-        print(f"  ✅ 선택: 모델1 (신뢰도 {vit_result.confidence*100:.1f}% >= 50%)")
+    if vit_result.confidence >= 0.38:
+        print(f"  ✅ 선택: 모델1 (신뢰도 {vit_result.confidence*100:.1f}% >= 38%)")
         return vit_result
     
     # 모델1이 50% 미만이면 모델2 선택 (모델1이 해당 식물을 인식하지 못함)
-    print(f"  ✅ 선택: 모델2 (모델1 신뢰도 {vit_result.confidence*100:.1f}% < 50%)")
+    print(f"  ✅ 선택: 모델2 (모델1 신뢰도 {vit_result.confidence*100:.1f}% < 38%)")
     return plantrecog_result
 
 

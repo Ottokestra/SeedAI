@@ -14,7 +14,7 @@ import logging
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, UploadFile, HTTPException
+from fastapi import FastAPI, File, UploadFile, HTTPException, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -148,9 +148,12 @@ async def health_check():
 @app.post("/api/detect")
 async def detect_plant_disease(
     file: UploadFile = File(...),
-    conf_threshold: Optional[float] = 0.01,
-    user_notes: Optional[str] = None,
+    conf_threshold: Optional[float] = Form(0.01),
+    user_notes: Optional[str] = Form(None),
 ):
+    # 디버깅: user_notes 수신 확인
+    logger.info(f"📝 /api/detect 호출 - user_notes: {repr(user_notes)[:100] if user_notes else 'None'}")
+    
     allowed_extensions = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
     ext = Path(file.filename).suffix.lower()
     if ext not in allowed_extensions:
@@ -204,16 +207,30 @@ async def detect_plant_disease(
             "total_diseases_detected": len(results.get("diseases", [])),
         }
 
-        # status message + LLM
+        # status message + LLM + 번역
         if diagnosis_status == "high_confidence" and resp["total_diseases_detected"] > 0:
             disease_info = results["diseases"][0]
             resp["status_message"] = "✅ 정확한 진단이 완료되었습니다."
+            
+            # LLM을 사용한 번역 및 방제법 제공
             if _HAS_ADVISOR:
                 try:
                     advisor = get_advisor()
+                    
+                    # 식물 종 이름 한국어 번역
+                    plant_species = disease_info.get("species", "")
+                    plant_species_kr = advisor.translate_to_korean(plant_species, context="plant")
+                    resp["species"]["name_kr"] = plant_species_kr
+                    
+                    # 병충해 이름 한국어 번역
+                    disease_name = disease_info.get("name", "")
+                    disease_name_kr = advisor.translate_to_korean(disease_name, context="disease")
+                    resp["diseases"][0]["name_kr"] = disease_name_kr
+                    
+                    # 방제법 제공
                     treatment = advisor.get_treatment_advice(
-                        plant_species=disease_info.get("species"),
-                        disease=disease_info.get("name"),
+                        plant_species=plant_species,
+                        disease=disease_name,
                         confidence=disease_info.get("confidence"),
                         user_notes=user_notes,
                     )
@@ -229,21 +246,68 @@ async def detect_plant_disease(
 
         elif diagnosis_status == "medium_confidence" and resp["total_diseases_detected"] > 0:
             disease_info = results["diseases"][0]
-            resp["status_message"] = (
-                f"⚠️ 정확한 진단이 어렵습니다. "
-                f"{disease_info.get('species')}의 {disease_info.get('name')}일 가능성"
-                f"({max_confidence * 100:.1f}%)이 가장 높습니다. "
-                f"더 선명한 사진으로 다시 시도해 주세요."
-            )
+            
+            # LLM을 사용한 번역
+            if _HAS_ADVISOR:
+                try:
+                    advisor = get_advisor()
+                    plant_species = disease_info.get("species", "")
+                    plant_species_kr = advisor.translate_to_korean(plant_species, context="plant")
+                    resp["species"]["name_kr"] = plant_species_kr
+                    
+                    disease_name = disease_info.get("name", "")
+                    disease_name_kr = advisor.translate_to_korean(disease_name, context="disease")
+                    resp["diseases"][0]["name_kr"] = disease_name_kr
+                    
+                    resp["status_message"] = (
+                        f"⚠️ 정확한 진단이 어렵습니다. "
+                        f"{plant_species_kr}의 {disease_name_kr}일 가능성"
+                        f"({max_confidence * 100:.1f}%)이 가장 높습니다. "
+                        f"더 선명한 사진으로 다시 시도해 주세요."
+                    )
+                except Exception as e:
+                    logger.error("LLM 번역 실패: %s", e)
+                    resp["status_message"] = (
+                        f"⚠️ 정확한 진단이 어렵습니다. "
+                        f"{disease_info.get('species')}의 {disease_info.get('name')}일 가능성"
+                        f"({max_confidence * 100:.1f}%)이 가장 높습니다. "
+                        f"더 선명한 사진으로 다시 시도해 주세요."
+                    )
+            else:
+                resp["status_message"] = (
+                    f"⚠️ 정확한 진단이 어렵습니다. "
+                    f"{disease_info.get('species')}의 {disease_info.get('name')}일 가능성"
+                    f"({max_confidence * 100:.1f}%)이 가장 높습니다. "
+                    f"더 선명한 사진으로 다시 시도해 주세요."
+                )
             resp["treatment_advice"] = None
             resp["llm_enabled"] = False
 
         elif diagnosis_status == "low_confidence":
-            resp["status_message"] = (
-                "❌ 신뢰도가 매우 낮습니다. 잎사귀가 선명하게 보이도록 다시 촬영해 주세요."
-            )
-            resp["treatment_advice"] = None
-            resp["llm_enabled"] = False
+            # 저신뢰도일 때: YOLOv8 결과 무시, user_notes만 LLM에 전송
+            resp["status_message"] = None  # 메시지 표시 안 함
+            
+            # user_notes가 있으면 무조건 LLM 호출
+            if user_notes and user_notes.strip():
+                if _HAS_ADVISOR:
+                    try:
+                        advisor = get_advisor()
+                        treatment = advisor.get_user_notes_advice(user_notes)
+                        resp["treatment_advice"] = treatment
+                        resp["llm_enabled"] = True if treatment else False
+                        logger.info(f"저신뢰도 LLM 호출 완료: user_notes 길이={len(user_notes)}, 결과={'있음' if treatment else '없음'}")
+                    except Exception as e:
+                        logger.error("LLM 호출 실패 (저신뢰도): %s", e)
+                        resp["treatment_advice"] = None
+                        resp["llm_enabled"] = False
+                else:
+                    logger.warning("저신뢰도: user_notes가 있지만 _HAS_ADVISOR=False")
+                    resp["treatment_advice"] = None
+                    resp["llm_enabled"] = False
+            else:
+                logger.info("저신뢰도: user_notes 없음")
+                resp["treatment_advice"] = None
+                resp["llm_enabled"] = False
 
         else:
             resp["status_message"] = (
